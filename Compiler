@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Twelvup Compiler</title>
+<style>
+:root{--bg:#fff;--fg:#1a1a1a;--mut:#666;--card:#f4f4f2;--bd:#d8d8d4;--ac:#3b5bdb;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17181a;--fg:#ececec;--mut:#9a9a9a;--card:#222426;--bd:#3a3c3f;--ac:#8fa8ff}}
+:root[data-theme="dark"]{--bg:#17181a;--fg:#ececec;--mut:#9a9a9a;--card:#222426;--bd:#3a3c3f;--ac:#8fa8ff}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1000px;margin:0 auto;padding:20px 16px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--mut);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media (max-width:760px){.grid{grid-template-columns:1fr}}
+label{display:block;font-weight:600;margin:0 0 6px}
+textarea,pre,iframe{width:100%;box-sizing:border-box;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--fg)}
+textarea{height:340px;padding:10px;font:13px/1.5 ui-monospace,Menlo,monospace;resize:vertical}
+iframe{height:340px;background:#fff}
+pre{margin:0;padding:10px;height:200px;overflow:auto;font:12px/1.5 ui-monospace,Menlo,monospace;white-space:pre-wrap}
+.tabs{display:flex;gap:6px;margin:0 0 6px}
+button{border:1px solid var(--bd);background:var(--card);color:var(--fg);border-radius:6px;padding:5px 12px;cursor:pointer;font:inherit}
+button.on{border-color:var(--ac);color:var(--ac)}
+.warn{color:#c92a2a;margin:8px 0 0;font-size:13px;white-space:pre-wrap}
+</style>
+</head>
+<body>
+<main>
+<h1>Twelvup compiler</h1>
+<p class="sub">Type Twelvup on the left; the page and its HTML update as you go.</p>
+<div class="grid">
+<div><label for="src">Twelvup</label><textarea id="src" spellcheck="false"></textarea></div>
+<div>
+<div class="tabs"><button id="tp" class="on">Preview</button><button id="th">HTML</button></div>
+<iframe id="prev" title="Preview"></iframe>
+<pre id="code" hidden></pre>
+</div>
+</div>
+<div class="warn" id="warn"></div>
+</main>
+<script>
+var COLORS=["red","blue","green","yellow","purple"];
+var TAGS=["st","b","i","u"].concat(COLORS).sort(function(a,b){return b.length-a.length}).join("|");
+var TOKEN=new RegExp("(?<!\\w)(?<open>"+TAGS+")-(?=[^\\s-])|-(?<close>"+TAGS+")(?!\\w)","g");
+var PRE=/^\s*(?<name>st|it|c|s|u|b)(?:\s+(?<arg>[^;|:]*?))?\s*;\s*\|?\s*/;
+var IND=/^(?<ind>h[1-5]?|il|t|p|l|i)\s*:\s?(?<body>.*)$/i;
+var LIST=/^(?<kind>[bn])\*\s*(?<body>.*)$/;
+var SIMPLE={b:"b",i:"i",u:"u",st:"s"};
+var warnings=[];
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function attr(s){return esc(s).replace(/"/g,"&quot;")}
+function openTag(t){return SIMPLE[t]?"<"+SIMPLE[t]+">":'<font color="'+t+'">'}
+function closeTag(t){return SIMPLE[t]?"</"+SIMPLE[t]+">":"</font>"}
+function inline(text){
+  var out=[],stack=[],pos=0;
+  while(pos<text.length){
+    TOKEN.lastIndex=pos;
+    var m=TOKEN.exec(text);
+    if(!m){out.push(esc(text.slice(pos)));break}
+    var o=m.groups.open,c=m.groups.close;
+    if(o&&stack.indexOf(o)<0){
+      out.push(esc(text.slice(pos,m.index)),openTag(o));stack.push(o);pos=m.index+m[0].length;continue;
+    }
+    if(c&&stack.indexOf(c)>=0){
+      out.push(esc(text.slice(pos,m.index)));
+      var reopen=[];
+      while(stack.length){var t=stack.pop();out.push(closeTag(t));if(t===c)break;reopen.push(t)}
+      reopen.reverse().forEach(function(t){out.push(openTag(t));stack.push(t)});
+      pos=m.index+m[0].length;continue;
+    }
+    out.push(esc(text.slice(pos,m.index+1)));pos=m.index+1;
+  }
+  while(stack.length)out.push(closeTag(stack.pop()));
+  return out.join("");
+}
+function parsePre(line,n){
+  var pre={b:false,u:false,st:false,it:false,color:null,size:null},m;
+  while((m=PRE.exec(line))){
+    var name=m.groups.name,arg=(m.groups.arg||"").trim();
+    if(name==="c"){
+      if(COLORS.indexOf(arg.toLowerCase())>=0)pre.color=arg.toLowerCase();
+      else warnings.push("line "+n+": unknown color ‘"+arg+"’ (use "+COLORS.join(", ")+")");
+    }else if(name==="s"){
+      var nums=arg.match(/\d+/g)||[];
+      if(nums.length>=2)pre.size=[nums[0],nums[1]];
+      else if(nums.length===1)pre.size=[nums[0],nums[0]];
+      else warnings.push("line "+n+": s; needs sizes like ‘s 100, 100;’");
+    }else pre[name]=true;
+    line=line.slice(m[0].length);
+  }
+  return [pre,line];
+}
+function wrap(c,p){
+  if(p.it)c="<i>"+c+"</i>";
+  if(p.st)c="<s>"+c+"</s>";
+  if(p.u)c="<u>"+c+"</u>";
+  if(p.b)c="<b>"+c+"</b>";
+  if(p.color)c='<font color="'+p.color+'">'+c+"</font>";
+  return c;
+}
+function fixUrl(u){
+  u=u.trim();
+  if(/^([a-z][a-z0-9+.-]*:|\/|#|\.)/i.test(u))return u;
+  return u.indexOf(".")>=0?"https://"+u:u;
+}
+function imgTag(src,p){
+  src=src.trim();
+  var size=p.size?' width="'+p.size[0]+'" height="'+p.size[1]+'"':"";
+  return '<img src="'+attr(src)+'" alt="'+attr(src)+'"'+size+'>';
+}
+function compile(source){
+  warnings=[];
+  var title=null,body=[],openList=null;
+  function closeList(){if(openList){body.push("</"+openList+">");openList=null}}
+  source.split(/\r?\n/).forEach(function(raw,idx){
+    var n=idx+1,line=raw.trim();
+    if(!line)return;
+    var pp=parsePre(line,n),pre=pp[0],rest=pp[1].trim();
+    var m=IND.exec(rest),ind,content;
+    if(m){ind=m.groups.ind.toLowerCase();content=m.groups.body.trim()}
+    else{ind="p";content=rest}
+    if(ind==="t"){title=content;return}
+    if(ind[0]==="h"){
+      closeList();
+      var lv=ind.length>1?ind[1]:"1";
+      content=content.replace(/\s*:\s*$/,"");
+      body.push("<h"+lv+">"+wrap(inline(content),pre)+"</h"+lv+">");
+    }else if(ind==="p"){
+      var lm=LIST.exec(content);
+      if(lm){
+        var kind=lm.groups.kind==="b"?"ul":"ol";
+        if(openList!==kind){closeList();body.push("<"+kind+">");openList=kind}
+        body.push("<li>"+wrap(inline(lm.groups.body),pre)+"</li>");
+      }else{closeList();body.push("<p>"+wrap(inline(content),pre)+"</p>")}
+    }else if(ind==="l"){
+      closeList();
+      var i=content.indexOf(","),url=i<0?content:content.slice(0,i),text=i<0?"":content.slice(i+1).trim();
+      body.push('<a href="'+attr(fixUrl(url))+'">'+wrap(inline(text||url.trim()),pre)+"</a>");
+    }else if(ind==="i"){
+      closeList();body.push(imgTag(content,pre));
+    }else if(ind==="il"){
+      closeList();
+      var j=content.indexOf(","),src=j<0?content:content.slice(0,j),href=j<0?"":content.slice(j+1);
+      if(!href.trim())warnings.push("line "+n+": il: needs ‘image, link’ (e.g. il: smile.png, www.wikipedia.com)");
+      body.push('<a href="'+attr(fixUrl(href))+'">'+imgTag(src,pre)+"</a>");
+    }
+  });
+  closeList();
+  var head='<meta charset="utf-8">'+(title!==null?"\n<title>"+esc(title)+"</title>":"");
+  return "<!DOCTYPE html>\n<html>\n<head>\n"+head+"\n</head>\n<body>\n"+body.join("\n")+"\n</body>\n</html>\n";
+}
+
+var src=document.getElementById("src"),prev=document.getElementById("prev"),
+    code=document.getElementById("code"),warn=document.getElementById("warn"),
+    tp=document.getElementById("tp"),th=document.getElementById("th");
+src.value="t: my website\nh1:welcome to my website:\np: i love b-cheese-b\nc red;|this text is red, blue-but this text is blue-blue\np: b* he has a house\np: b* and a dog named b-Rex-b\nil: smile.png, www.wikipedia.com\n";
+function run(){
+  var out=compile(src.value);
+  prev.srcdoc=out;
+  code.textContent=out;
+  warn.textContent=warnings.join("\n");
+}
+function show(which){
+  var isPrev=which==="p";
+  prev.hidden=!isPrev;code.hidden=isPrev;
+  code.style.height="340px";
+  tp.className=isPrev?"on":"";th.className=isPrev?"":"on";
+}
+tp.onclick=function(){show("p")};th.onclick=function(){show("h")};
+src.addEventListener("input",run);
+run();
+</script>
+</body>
+</html>
