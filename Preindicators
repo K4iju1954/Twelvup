@@ -1,0 +1,6 @@
+c; | color
+s; | size (for images)
+u; | underline
+b; | bold
+st; | strikethrough
+it; | italic
