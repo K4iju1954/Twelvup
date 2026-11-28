@@ -1,0 +1,6 @@
+p: | paragraph
+h: | header
+t: | title 
+l: | link 
+i: | image
+il: | linked image
