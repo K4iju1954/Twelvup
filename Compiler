@@ -29,7 +29,6 @@ button.on{border-color:var(--ac);color:var(--ac)}
 <body>
 <main>
 <h1>Twelvup compiler</h1>
-<p class="sub">Type Twelvup on the left; the page and its HTML update as you go.</p>
 <div class="grid">
 <div><label for="src">Twelvup</label><textarea id="src" spellcheck="false"></textarea></div>
 <div>
@@ -44,7 +43,7 @@ button.on{border-color:var(--ac);color:var(--ac)}
 var COLORS=["red","blue","green","yellow","purple"];
 var TAGS=["st","b","i","u"].concat(COLORS).sort(function(a,b){return b.length-a.length}).join("|");
 var TOKEN=new RegExp("(?<!\\w)(?<open>"+TAGS+")-(?=[^\\s-])|-(?<close>"+TAGS+")(?!\\w)","g");
-var PRE=/^\s*(?<name>st|it|c|s|u|b)(?:\s+(?<arg>[^;|:]*?))?\s*;\s*\|?\s*/;
+var PRE=/^\s*(?<name>st|it|c|s|u|b)(?:\s+(?<arg>[^;|:]*?))?\s*;/;
 var IND=/^(?<ind>h[1-5]?|il|t|p|l|i)\s*:\s?(?<body>.*)$/i;
 var LIST=/^(?<kind>[bn])\*\s*(?<body>.*)$/;
 var SIMPLE={b:"b",i:"i",u:"u",st:"s"};
@@ -89,6 +88,9 @@ function parsePre(line,n){
       else warnings.push("line "+n+": s; needs sizes like ‘s 100, 100;’");
     }else pre[name]=true;
     line=line.slice(m[0].length);
+    var sep=/^\s*\|\s*/.exec(line);
+    if(!sep){warnings.push("line "+n+": a | is required after ‘"+name+";’ (line skipped)");return null}
+    line=line.slice(sep[0].length);
   }
   return [pre,line];
 }
@@ -117,10 +119,10 @@ function compile(source){
   source.split(/\r?\n/).forEach(function(raw,idx){
     var n=idx+1,line=raw.trim();
     if(!line)return;
-    var pp=parsePre(line,n),pre=pp[0],rest=pp[1].trim();
+    var pp=parsePre(line,n);if(!pp)return;var pre=pp[0],rest=pp[1].trim();
     var m=IND.exec(rest),ind,content;
     if(m){ind=m.groups.ind.toLowerCase();content=m.groups.body.trim()}
-    else{ind="p";content=rest}
+    else{warnings.push("line "+n+": text needs an indicator like ‘p:’ before it (line skipped)");return}
     if(ind==="t"){title=content;return}
     if(ind[0]==="h"){
       closeList();
@@ -155,7 +157,7 @@ function compile(source){
 var src=document.getElementById("src"),prev=document.getElementById("prev"),
     code=document.getElementById("code"),warn=document.getElementById("warn"),
     tp=document.getElementById("tp"),th=document.getElementById("th");
-src.value="t: my website\nh1:welcome to my website:\np: i love b-cheese-b\nc red;|this text is red, blue-but this text is blue-blue\np: b* he has a house\np: b* and a dog named b-Rex-b\nil: smile.png, www.wikipedia.com\n";
+src.value="t: my website\nh1:welcome to my website:\np: i love b-cheese-b\nc red;|p: this text is red, blue-but this text is blue-blue\np: b* i have a car\np: b* and a dog named b-Rex-b\ns 100, 100;|il: https://www.publicdomainpictures.net/pictures/40000/velka/golden-retriever-dog.jpg, www.wikipedia.com\n";
 function run(){
   var out=compile(src.value);
   prev.srcdoc=out;
