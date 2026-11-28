@@ -1,0 +1,8 @@
+put | between preindicators or between a preindicator or indicator to use them (ex. "b;|p:this is bold text" or "it;|b;|p:this is bold and italic text")
+for bulleted/numbered lists, type "b* or n*" before text in a paragraph (ex. "p:b*she owns a car" or b;|p:n*x=2")
+for individual words or phrases to be formatted, use (preindicator)- in front of or both in front and behind text (ex. "b-this is bold-b" or "p:this word is not red-blue-red")
+you must use an indicator for every line, no plaintext allowed
+it doesnt matter if you put in a space or not before an indicator, it will work the same (ex. "p:hello, world!", "p: hello world!")
+for il: to work, you put the image link first, then the link to where you want the image to go (ex. il:dog.jpg, www.wikipedia.com)
+s; works by putting in the s first, then the size (width, length), and a ; (ex. "s 100, 100;|i: smile.png")
+h1: ad just h; are the same thing. for h2-5: you need the number
