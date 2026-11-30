@@ -5,4 +5,4 @@ you must use an indicator for every line, no plaintext allowed
 it doesnt matter if you put in a space or not before an indicator, it will work the same (ex. "p:hello, world!", "p: hello world!")
 for il: to work, you put the image link first, then the link to where you want the image to go (ex. il:dog.jpg, www.wikipedia.com)
 s; works by putting in the s first, then the size (width, length), and a ; (ex. "s 100, 100;|i: smile.png")
-h1: ad just h; are the same thing. for h2-5: you need the number
+h1: and h: as itself are the same thing. for h2-5:, you need the number
